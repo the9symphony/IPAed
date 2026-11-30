@@ -18,7 +18,10 @@
       throw new Error(data.error.code || 'API error');
     }
     if (typeof data.parse?.wikitext !== 'string') throw new Error('Invalid API response');
-    return global.IPAedParser.parsePronunciations(data.parse.wikitext) || { kind: 'missing' };
+    const exact = global.IPAedParser.parsePronunciations(data.parse.wikitext);
+    if (exact) return exact;
+    const form = global.IPAedInflection.reference(data.parse.wikitext, word);
+    return form ? { kind: 'inflection', ...form } : { kind: 'missing' };
   }
   const api = { lookup, entryUrl };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

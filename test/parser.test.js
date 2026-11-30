@@ -266,6 +266,18 @@ test('nested accent label applies to child but regional subvariant is ignored', 
   assert.deepEqual(parse(page), { kind: 'american', ipa: '/ˈwɜɹd/' });
 });
 
+test("can't: nested phonetic qualifier inherits US but explicit UK replaces it", () => {
+  // https://en.wiktionary.org/wiki/can't#Pronunciation
+  const page = `==English==\n===Pronunciation===
+* {{a|en|without the trap-bath split}}
+** {{a|en|US|Canada|Conservative Ireland varieties}}
+*** {{a|en|without /æ/ raising}} {{IPA|en|/kænt/}}
+*** {{a|en|/æ/ raising}} {{IPA|en|/keə̯nt/}}
+** {{a|en|Northern England}} {{IPA|en|/känt/}}`;
+  assert.deepEqual(parse(page), { kind: 'american', ipa: '/kænt/' });
+  assert.deepEqual(parse(page, 'british'), { kind: 'british', ipa: '/känt/' });
+});
+
 test('unlabelled English IPA is common while explicit regional variants remain excluded', () => {
   assert.deepEqual(parse('==English==\n===Pronunciation===\n* {{IPA|en|/həˈloʊ/}}'), { kind: 'common', ipa: '/həˈloʊ/' });
   assert.equal(parse('==English==\n===Pronunciation===\n* {{a|en|Australian}} {{IPA|en|/teːst/}}'), null);

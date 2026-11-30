@@ -79,3 +79,42 @@ test('toolbar settings control requests and reverse priority without a second fe
   assert.equal((await manual('failure')).error, 'Lookup failed');
   assert.equal((await send('several')).result.kind, 'disabled', 'on-page lookup stays off');
 });
+
+test('inflected lookup prefers exact IPA and caches a conservative derived fallback', async () => {
+  const stored = new Map([['ipaedSettings', { enabled: true, preference: 'american' }]]);
+  const calls = [];
+  const pages = {
+    cats: '==English==\n===Pronunciation===\n* {{IPA|en|/kæts/}}\n===Noun===\n# {{plural of|en|cat}}',
+    dogs: '==English==\n===Noun===\n# {{plural of|en|dog}}',
+    dog: '==English==\n===Pronunciation===\n* {{IPA|en|/dɒɡ/|a=RP}}\n* {{IPA|en|/dɔɡ/|a=GA}}',
+    children: '==English==\n===Noun===\n# {{plural of|en|child}}',
+    ambiguous: '==English==\n===Noun===\n# {{plural of|en|dog}}\n# {{plural of|en|cat}}'
+  };
+  let listener;
+  const chrome = { storage: { local: {
+    async get(key) { return { [key]: stored.get(key) }; },
+    async set(values) { for (const [key, value] of Object.entries(values)) stored.set(key, value); },
+    async remove(key) { stored.delete(key); }
+  } }, runtime: { onMessage: { addListener(fn) { listener = fn; } } } };
+  const context = vm.createContext({ chrome, URL, URLSearchParams, AbortController, setTimeout, clearTimeout,
+    fetch: async url => {
+      const word = url.searchParams.get('page'); calls.push(word);
+      return { ok: true, json: async () => pages[word]
+        ? { parse: { wikitext: pages[word] } } : { error: { code: 'missingtitle' } } };
+    }
+  });
+  context.importScripts = (...files) => files.forEach(file => vm.runInContext(
+    fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), context, { filename: file }));
+  context.importScripts('background.js');
+  const lookup = word => new Promise(resolve => listener({ type: 'lookup', word }, {}, resolve));
+  assert.deepEqual(JSON.parse(JSON.stringify((await lookup('cats')).result)), { kind: 'common', ipa: '/kæts/' });
+  assert.deepEqual(calls, ['cats'], 'exact IPA does not fetch the lemma');
+  assert.deepEqual(JSON.parse(JSON.stringify((await lookup('dogs')).result)), { kind: 'american', ipa: '/dɔɡz/' });
+  assert.deepEqual(calls, ['cats', 'dogs', 'dog']);
+  stored.set('ipaedSettings', { enabled: true, preference: 'british' });
+  assert.deepEqual(JSON.parse(JSON.stringify((await lookup('dogs')).result)), { kind: 'british', ipa: '/dɒɡz/' });
+  assert.equal(calls.length, 3, 'derived result is cached and reselected by preference');
+  assert.equal((await lookup('children')).result.kind, 'missing');
+  assert.equal((await lookup('ambiguous')).result.kind, 'missing');
+  assert.equal(calls.includes('child'), false, 'irregular spelling never fetches the lemma');
+});

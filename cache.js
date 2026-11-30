@@ -2,7 +2,7 @@
   'use strict';
   const SUCCESS = 30 * 24 * 60 * 60 * 1000;
   const MISSING = 24 * 60 * 60 * 1000;
-  const prefix = 'ipaed:0.1.6:';
+  const prefix = 'ipaed:inflection-1:';
   const key = word => prefix + word.normalize('NFC').toLocaleLowerCase('en-US');
   async function get(word) {
     const k = key(word);

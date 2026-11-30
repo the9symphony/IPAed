@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 require('../parser');
+require('../inflection');
 const { entryUrl, lookup } = require('../api');
 
 test('entry links encode apostrophes, hyphens, and non-ASCII safely', () => {
@@ -28,5 +29,16 @@ test('missing entry differs from API failure', async () => {
     assert.deepEqual(await lookup('madeupword'), { kind: 'missing' });
     global.fetch = async () => ({ ok: false, status: 429 });
     await assert.rejects(lookup('test'), /HTTP 429/);
+  } finally { global.fetch = original; }
+});
+
+test('exact IPA wins over a form-of reference, while an unpronounced form returns its lemma reference', async () => {
+  const original = global.fetch;
+  try {
+    global.fetch = async url => ({ ok: true, json: async () => ({ parse: { wikitext: url.searchParams.get('page') === 'cats'
+      ? '==English==\n===Pronunciation===\n* {{IPA|en|/kæts/}}\n===Noun===\n# {{plural of|en|cat}}'
+      : '==English==\n===Noun===\n# {{plural of|en|dog}}' } }) });
+    assert.deepEqual(await lookup('cats'), { kind: 'pronunciations', american: null, common: '/kæts/', british: null });
+    assert.deepEqual(await lookup('dogs'), { kind: 'inflection', base: 'dog', type: 's' });
   } finally { global.fetch = original; }
 });

@@ -69,11 +69,18 @@
     return terms.some(term => /^(?:ca|canada|canadian(?: english| dialects)?|au|aue|australia|australian(?: english)?|nz|nze|new zealand|ireland|irish(?: english)?|ine|india|indian(?: english)?|south africa|singapore|malaysia)$/.test(term));
   }
 
+  function phoneticQualifier(label) {
+    // A nested pronunciation bullet may refine its parent's accent rather than
+    // name a new one. Only inherit for a recognizable phonetic refinement.
+    return /^(?:(?:without|with|no|non-)?\s*(?:\/[^/]+\/\s*)?(?:raising|flapping|rhotic(?:ity)?|merger|split|tapping)|(?:without|with|no|non-)\s*the\s+[\w–-]+\s+(?:merger|split|raising))$/iu.test(label.trim());
+  }
+
   function accentState(label, inherited) {
     const r = region(label);
     const merger = cotCaught(label);
     const foreign = !r.us && !r.uk && otherRegion(label);
-    const inheritRegion = merger !== null && !foreign && !r.us && !r.uk && inherited && (inherited.us || inherited.uk);
+    const inheritRegion = (merger !== null || phoneticQualifier(label)) && !foreign && !r.us && !r.uk
+      && inherited && (inherited.us || inherited.uk);
     const us = inheritRegion ? inherited.us : r.us;
     const uk = inheritRegion ? inherited.uk : r.uk;
     const sameRegion = inherited && ((us && inherited.us) || (uk && inherited.uk));
