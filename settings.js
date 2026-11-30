@@ -5,7 +5,8 @@
     return {
       enabled: value?.enabled !== false,
       preference: value?.preference === 'british' ? 'british' : 'american',
-      cotCaughtMerger: value?.cotCaughtMerger === true
+      cotCaughtMerger: value?.cotCaughtMerger === true,
+      format: ['ipa', 'respelling', 'both'].includes(value?.format) ? value.format : 'ipa'
     };
   }
   async function read() {

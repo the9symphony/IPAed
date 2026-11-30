@@ -50,12 +50,12 @@
     }
     legacyCopy(ipa);
   }
-  function button(ipa) {
+  function button(ipa, representation = 'IPA') {
     const control = document.createElement('button');
     control.type = 'button';
     control.className = 'ipaed-copy';
-    control.title = 'Copy IPA';
-    control.setAttribute('aria-label', 'Copy IPA');
+    control.title = `Copy ${representation}`;
+    control.setAttribute('aria-label', `Copy ${representation}`);
     control.append(icon('copy'));
     let resetTimer;
     control.addEventListener('click', async event => {
@@ -64,16 +64,16 @@
         await copy(ipa);
         control.replaceChildren(icon('done'));
         control.title = 'Copied';
-        control.setAttribute('aria-label', 'Copied IPA');
+        control.setAttribute('aria-label', `Copied ${representation}`);
         clearTimeout(resetTimer);
         resetTimer = setTimeout(() => {
           control.replaceChildren(icon('copy'));
-          control.title = 'Copy IPA';
-          control.setAttribute('aria-label', 'Copy IPA');
+          control.title = `Copy ${representation}`;
+          control.setAttribute('aria-label', `Copy ${representation}`);
         }, 1200);
       } catch (_error) {
         control.title = 'Copy failed';
-        setTimeout(() => { control.title = 'Copy IPA'; }, 1200);
+        setTimeout(() => { control.title = `Copy ${representation}`; }, 1200);
       }
     });
     return control;

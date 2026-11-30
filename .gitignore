@@ -12,6 +12,7 @@ icons/logo.svg
 *.log
 *.tmp
 *.cache
+test/fixtures/live-wiktionary-pages.json
 .cache/
 .DS_Store
 Thumbs.db

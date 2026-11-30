@@ -29,16 +29,22 @@ test('copy buttons copy only their own IPA, reset, and survive clipboard failure
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'copy-ipa.js'), 'utf8'), context);
   const us = context.IPAedCopy.button('/ˌɛkəˈnɑmɪks/');
   const uk = context.IPAedCopy.button('/ˌiːkəˈnɒmɪks/');
+  const spelled = context.IPAedCopy.button('eh-kuh-NAH-mihks', 'respelling');
+  assert.equal(spelled.title, 'Copy respelling');
+  assert.equal(spelled['aria-label'], 'Copy respelling');
   assert.equal(us.title, 'Copy IPA');
   assert.equal(us['aria-label'], 'Copy IPA');
   assert.equal(await us.click(), true);
   assert.equal(await uk.click(), true);
   assert.deepEqual(written, ['/ˌɛkəˈnɑmɪks/', '/ˌiːkəˈnɒmɪks/']);
+  await spelled.click();
+  assert.equal(written[2], 'eh-kuh-NAH-mihks');
+  assert.equal(spelled['aria-label'], 'Copied respelling');
   assert.equal(us.title, 'Copied');
   timers.shift()();
   assert.equal(us.title, 'Copy IPA');
   assert.equal(await us.click(), true);
-  assert.equal(written.length, 3);
+  assert.equal(written.length, 4);
 
   clipboardFails = true;
   const fallback = context.IPAedCopy.button('[tɛst]');

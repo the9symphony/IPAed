@@ -9,7 +9,7 @@ const unpacked = path.resolve(__dirname, '..', 'chrome-store', 'release', 'unpac
 const browsers = [
   ['Edge', 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'],
   ['Chrome', 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe']
-].filter(([, exe]) => fs.existsSync(exe));
+].filter(([name, exe]) => fs.existsSync(exe) && (!process.argv.includes('--edge-only') || name === 'Edge'));
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function connect(url) {
@@ -51,7 +51,7 @@ async function smoke(name, exe, testUrl) {
     for (let i = 0; i < 100 && !fs.existsSync(portFile); i++) await sleep(100);
     if (!fs.existsSync(portFile)) throw new Error('browser did not start a debugging endpoint');
     const port = Number(fs.readFileSync(portFile, 'utf8').split(/\r?\n/)[0]);
-    let page;
+    let page, extensionOrigin;
     for (let i = 0; i < 100 && (!page || !workerClient); i++) {
       const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
       page = targets.find(t => t.type === 'page' && t.url === testUrl);
@@ -61,7 +61,7 @@ async function smoke(name, exe, testUrl) {
         const identity = await candidate.send('Runtime.evaluate', {
           expression: 'chrome.runtime.getManifest().name', returnByValue: true
         });
-        if (identity.result.value === 'IPAed') workerClient = candidate;
+        if (identity.result.value === 'IPAed') { workerClient = candidate; extensionOrigin = target.url.slice(0, target.url.indexOf('/background.js')); }
         else candidate.close();
       }
       if (!page || !workerClient) await sleep(100);
@@ -97,7 +97,43 @@ async function smoke(name, exe, testUrl) {
       if (result.result.value === true) { visible = true; break; }
     }
     if (!visible) throw new Error('selection tooltip did not appear');
-    console.log(`${name}: unpacked extension loaded; selection tooltip appeared`);
+    await workerClient.send('Runtime.evaluate', { expression: `chrome.storage.local.set({ [IPAedCache.key('cat')]: {
+      value: { kind: 'pronunciations', american: '/ˈkæt/', common: null, british: null },
+      expires: Date.now() + 60000 } })`, awaitPromise: true });
+    await client.send('Page.navigate', { url: `${extensionOrigin}/popup.html` });
+    let ready = false;
+    for (let i = 0; i < 100; i++) {
+      const state = await client.send('Runtime.evaluate', {
+        expression: `Boolean(document.querySelector('input[value="respelling"]:not(:disabled)'))`, returnByValue: true
+      });
+      if (state.result.value === true) { ready = true; break; }
+      await sleep(100);
+    }
+    if (!ready) throw new Error('popup format control did not initialize');
+    await client.send('Runtime.evaluate', { expression: `(() => {
+      const input = document.querySelector('#lookup-word'); input.value = 'cat';
+      document.querySelector('#lookup-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    })()` });
+    async function waitForText(expected) {
+      for (let i = 0; i < 50; i++) {
+        const state = await client.send('Runtime.evaluate', {
+          expression: `document.querySelector('#lookup-result')?.textContent`, returnByValue: true
+        });
+        if (state.result.value === expected) return;
+        await sleep(100);
+      }
+      throw new Error(`popup did not display ${expected}`);
+    }
+    await waitForText('/ˈkæt/');
+    await client.send('Runtime.evaluate', { expression: `document.querySelector('input[value="respelling"]').click()` });
+    await waitForText('KAT');
+    await client.send('Runtime.evaluate', { expression: `document.querySelector('input[value="both"]').click()` });
+    await waitForText('/ˈkæt/KAT');
+    if (process.argv.includes('--screenshot')) {
+      const capture = await client.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+      fs.writeFileSync(path.resolve(__dirname, '..', 'popup-qa.png'), Buffer.from(capture.data, 'base64'));
+    }
+    console.log(`${name}: unpacked extension, selection tooltip, popup IPA/respelling/both verified`);
   } finally {
     client?.close();
     workerClient?.close();

@@ -19,6 +19,9 @@
     .ipaed-copy:focus-visible { outline: 1px solid #fff; }
     .status { font-size: 14px; color: #d5d7da; }
     .region { color: #b7cde0; font: 14px/1.4 system-ui, "Segoe UI", sans-serif; }
+    .representation { white-space: normal; }
+    .secondary { font-size: 15px; color: #d5d7da; }
+    .unavailable { display: block; color: #b9bbbe; font: 11px/1.4 system-ui, "Segoe UI", sans-serif; }
     .footer { margin-top: 8px; display: flex; align-items: center; gap: 12px; }
     a, button { color: #d5d7da; font: 12px/1.3 system-ui, "Segoe UI", sans-serif; }
     a { text-decoration: none; } a:hover { text-decoration: underline; }
@@ -36,6 +39,7 @@
   footer.append(link, retry); card.append(wordEl, resultEl, footer); shadow.append(style, card);
   (document.documentElement || document.body).append(host);
   let anchor = null, retryHandler = null;
+  let current = null, format = 'ipa';
   retry.addEventListener('click', () => retryHandler?.());
   host.addEventListener('mousedown', event => event.stopPropagation());
   host.addEventListener('mouseup', event => event.stopPropagation());
@@ -53,23 +57,22 @@
   }
   function show(word, state, getRect, onRetry) {
     anchor = getRect; retryHandler = onRetry;
+    current = { word, state, getRect, onRetry };
     wordEl.textContent = word;
     link.href = `https://en.wiktionary.org/wiki/${encodeURIComponent(word.replace(/ /g, '_')).replace(/'/g, '%27')}`;
     resultEl.replaceChildren();
     retry.hidden = state.kind !== 'error';
-    if (state.kind === 'american' || state.kind === 'british' || state.kind === 'common') {
-      if (state.kind !== 'american') {
-        const label = document.createElement('span'); label.className = 'region'; label.textContent = state.kind === 'british' ? 'British: ' : 'Common: ';
-        resultEl.append(label);
-      }
-      resultEl.append(document.createTextNode(state.ipa), IPAedCopy.button(state.ipa));
-    } else {
+    if (!IPAedView.render(resultEl, state, format)) {
       resultEl.className = 'result status';
       resultEl.textContent = state.kind === 'loading' ? 'Looking up…' : state.kind === 'error' ? 'Lookup failed' : 'Pronunciation not found';
     }
     if (state.kind === 'american' || state.kind === 'british' || state.kind === 'common') resultEl.className = 'result';
     host.style.display = 'block'; position();
   }
-  function hide() { host.style.display = 'none'; anchor = null; }
-  global.IPAedTooltip = { host, show, hide, position, visible: () => host.style.display !== 'none' };
+  function hide() { host.style.display = 'none'; anchor = null; current = null; }
+  function setFormat(value) {
+    format = value;
+    if (current && host.style.display !== 'none') show(current.word, current.state, current.getRect, current.onRetry);
+  }
+  global.IPAedTooltip = { host, show, hide, position, setFormat, visible: () => host.style.display !== 'none' };
 })(globalThis);

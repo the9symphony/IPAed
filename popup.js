@@ -3,6 +3,7 @@
   const enabled = document.getElementById('enabled');
   const british = document.getElementById('british');
   const cotCaughtMerger = document.getElementById('cotCaughtMerger');
+  const formats = [...document.querySelectorAll('input[name="format"]')];
   const siteRow = document.getElementById('site-row');
   const siteEnabled = document.getElementById('site-enabled');
   const siteHost = document.getElementById('site-host');
@@ -17,6 +18,8 @@
   let siteHostname = null;
   let siteQueue = Promise.resolve();
   let siteRevision = 0;
+  let currentResult = null;
+  function selectedFormat() { return formats.find(input => input.checked)?.value || 'ipa'; }
   function updateControls() {
     cotCaughtMerger.disabled = british.disabled || british.checked;
   }
@@ -24,7 +27,8 @@
     const value = {
       enabled: enabled.checked,
       preference: british.checked ? 'british' : 'american',
-      cotCaughtMerger: cotCaughtMerger.checked
+      cotCaughtMerger: cotCaughtMerger.checked,
+      format: selectedFormat()
     };
     error.hidden = true;
     queue = queue.catch(() => {}).then(() => IPAedSettings.write(value)).catch(() => { error.hidden = false; });
@@ -32,6 +36,10 @@
   enabled.addEventListener('change', save);
   british.addEventListener('change', () => { updateControls(); save(); });
   cotCaughtMerger.addEventListener('change', save);
+  for (const input of formats) input.addEventListener('change', () => {
+    if (currentResult) showResult(currentResult);
+    save();
+  });
   siteEnabled.addEventListener('change', () => {
     if (!siteHostname) return;
     const value = siteEnabled.checked;
@@ -43,18 +51,11 @@
     });
   });
   function showResult(state) {
+    currentResult = state;
     result.hidden = false;
     result.className = '';
     result.replaceChildren();
-    if (state.kind === 'american' || state.kind === 'british' || state.kind === 'common') {
-      if (state.kind !== 'american') {
-        const label = document.createElement('span');
-        label.className = 'region';
-        label.textContent = state.kind === 'british' ? 'British: ' : 'Common: ';
-        result.append(label);
-      }
-      result.append(document.createTextNode(state.ipa), IPAedCopy.button(state.ipa));
-    } else {
+    if (!IPAedView.render(result, state, selectedFormat())) {
       result.className = 'status';
       result.textContent = state.kind === 'loading' ? 'Looking up…'
         : state.kind === 'error' ? 'Lookup failed'
@@ -63,6 +64,7 @@
   }
   function clearResult() {
     ++searchSequence;
+    currentResult = null;
     result.hidden = true;
     source.hidden = true;
   }
@@ -95,6 +97,8 @@
     enabled.checked = value.enabled;
     british.checked = value.preference === 'british';
     cotCaughtMerger.checked = value.cotCaughtMerger;
+    for (const input of formats) { input.checked = input.value === value.format; input.disabled = false; }
+    if (currentResult) showResult(currentResult);
     enabled.disabled = false;
     british.disabled = false;
     updateControls();

@@ -13,7 +13,7 @@ test('an invalidated content script stops instead of logging an uncaught error',
     toString() { return 'peculiar'; }, getRangeAt() { return range; } };
   let sends = 0, removed = 0, hidden = 0;
   const tooltip = { host: { contains() { return false; }, remove() { removed++; } },
-    show() {}, hide() { hidden++; }, visible() { return false; }, position() {} };
+    show() {}, hide() { hidden++; }, visible() { return false; }, position() {}, setFormat() {} };
   const events = { addEventListener(name, fn) { listeners.set(name, fn); }, removeEventListener(name) { listeners.delete(name); } };
   const context = vm.createContext({
     IPAedTooltip: tooltip,
@@ -58,13 +58,13 @@ test('site and global switches immediately control open tabs without a reload', 
   }, onChanged: { addListener(fn) { storageListeners.add(fn); }, removeListener(fn) { storageListeners.delete(fn); } } };
   function page(hostname) {
     const timers = new Map();
-    let timerId = 0, shown = false, sends = 0, runtimeListener;
+    let timerId = 0, shown = false, sends = 0, runtimeListener, format = null;
     const node = {};
     const range = { cloneRange() { return this; }, getClientRects() { return [{ left: 8, top: 8, width: 40, height: 10 }]; } };
     const selection = { isCollapsed: false, rangeCount: 1, anchorNode: node, focusNode: node, anchorOffset: 0, focusOffset: 4,
       toString() { return 'cats'; }, getRangeAt() { return range; } };
     const tooltip = { host: { contains() { return false; }, remove() {} },
-      show() { shown = true; }, hide() { shown = false; }, visible() { return shown; }, position() {} };
+      show() { shown = true; }, hide() { shown = false; }, visible() { return shown; }, position() {}, setFormat(value) { format = value; } };
     const events = { addEventListener() {}, removeEventListener() {} };
     const chrome = { storage, runtime: {
       onMessage: { addListener(fn) { runtimeListener = fn; }, removeListener() {} },
@@ -79,7 +79,7 @@ test('site and global switches immediately control open tabs without a reload', 
     });
     for (const file of ['settings.js', 'sites.js', 'selection.js'])
       vm.runInContext(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), context, { filename: file });
-    return { context, timers, get shown() { return shown; }, get sends() { return sends; },
+    return { context, timers, get shown() { return shown; }, get sends() { return sends; }, get format() { return format; },
       siteInfo() { let reply; runtimeListener({ type: 'siteInfo' }, {}, value => { reply = value; }); return reply; } };
   }
   const one = page('example.com'), two = page('example.com'), other = page('other.com');
@@ -92,6 +92,10 @@ test('site and global switches immediately control open tabs without a reload', 
   }
   await flush();
   assert.deepEqual([one.sends, two.sends, other.sends], [1, 1, 1], 'new websites default to enabled');
+  await one.context.IPAedSettings.write({ enabled: true, preference: 'american', format: 'both' });
+  assert.deepEqual([one.format, two.format, other.format], ['both', 'both', 'both']);
+  assert.deepEqual([one.shown, two.shown, other.shown], [true, true, true], 'format switching keeps open tooltips');
+  assert.deepEqual([one.sends, two.sends, other.sends], [1, 1, 1], 'format switching sends no lookup');
   assert.equal(one.siteInfo().hostname, 'example.com');
   await one.context.IPAedSites.write('example.com', false);
   assert.deepEqual([one.shown, two.shown, other.shown], [false, false, true]);

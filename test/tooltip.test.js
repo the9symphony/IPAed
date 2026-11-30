@@ -20,6 +20,8 @@ test('floating tooltip renders a separate IPA-only copy control for each result'
   };
   const context = vm.createContext({ document, innerWidth: 800, innerHeight: 600,
     IPAedCopy: { button: ipa => ({ kind: 'copy', ipa }) } });
+  for (const file of ['respelling.js', 'pronunciation-view.js'])
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), context);
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'tooltip.js'), 'utf8'), context);
   const tooltip = context.IPAedTooltip;
   const rect = () => ({ left: 100, top: 200, width: 40, height: 20, bottom: 220 });
@@ -30,6 +32,11 @@ test('floating tooltip renders a separate IPA-only copy control for each result'
   tooltip.show('scheduler', { kind: 'british', ipa: '/ˈʃɛdjələ/' }, rect, () => {});
   assert.equal(card.children[1].children[0].textContent, 'British: ');
   assert.equal(card.children[1].children[2].ipa, '/ˈʃɛdjələ/');
+  tooltip.setFormat('both');
+  assert.equal(card.children[1].children[1].children[1].ipa, '/ˈʃɛdjələ/');
+  assert.equal(card.children[1].children[2].children[1].ipa, 'SHEHD-yuh-luh');
+  tooltip.setFormat('respelling');
+  assert.equal(card.children[1].children[2].ipa, 'SHEHD-yuh-luh');
   tooltip.show('missing', { kind: 'missing' }, rect, () => {});
   assert.equal(card.children[1].children.length, 0);
 });

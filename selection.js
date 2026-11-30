@@ -103,6 +103,7 @@
       const next = IPAedSettings.normalize(changes[IPAedSettings.key].newValue);
       changed = settings?.enabled !== next.enabled || settings?.preference !== next.preference
         || settings?.cotCaughtMerger !== next.cotCaughtMerger;
+      if (settings?.format !== next.format) tooltip.setFormat(next.format);
       settings = next;
       if (changed) local.clear();
     }
@@ -134,6 +135,7 @@
     Promise.all([IPAedSettings.read(), IPAedSites.read(location.hostname)]).then(([value, enabled]) => {
       if (!active) return;
       settings ||= value;
+      tooltip.setFormat(settings.format);
       siteEnabled ??= enabled;
       if (automaticEnabled()) schedule();
     })
