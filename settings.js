@@ -4,7 +4,8 @@
   function normalize(value) {
     return {
       enabled: value?.enabled !== false,
-      preference: value?.preference === 'british' ? 'british' : 'american'
+      preference: value?.preference === 'british' ? 'british' : 'american',
+      cotCaughtMerger: value?.cotCaughtMerger === true
     };
   }
   async function read() {

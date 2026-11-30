@@ -9,7 +9,7 @@
     const timeout = setTimeout(() => controller.abort(), 10000);
     let response;
     try {
-      response = await fetch(url, { signal: controller.signal, credentials: 'omit', headers: { 'Api-User-Agent': 'IPAed/0.1.5 (browser extension; Wiktionary IPA lookup)' } });
+      response = await fetch(url, { signal: controller.signal, credentials: 'omit', headers: { 'Api-User-Agent': 'IPAed/0.1.6 (browser extension; Wiktionary IPA lookup)' } });
     } finally { clearTimeout(timeout); }
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = await response.json();

@@ -19,7 +19,7 @@ chrome.runtime.onMessage.addListener((message, _sender, reply) => {
       }
       const latest = await IPAedSettings.read();
       if (!latest.enabled) { reply({ result: { kind: 'disabled' } }); return; }
-      reply({ result: IPAedParser.choosePronunciation(variants, latest.preference) || { kind: 'missing' } });
+      reply({ result: IPAedParser.choosePronunciation(variants, latest.preference, latest.cotCaughtMerger) || { kind: 'missing' } });
     } catch (_error) { reply({ error: 'Lookup failed' }); }
   })();
   return true;

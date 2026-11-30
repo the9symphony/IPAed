@@ -94,7 +94,8 @@
     if (!active) return;
     if (area !== 'local' || !changes[IPAedSettings.key]) return;
     const next = IPAedSettings.normalize(changes[IPAedSettings.key].newValue);
-    const changed = settings?.enabled !== next.enabled || settings?.preference !== next.preference;
+    const changed = settings?.enabled !== next.enabled || settings?.preference !== next.preference
+      || settings?.cotCaughtMerger !== next.cotCaughtMerger;
     settings = next;
     if (!changed) return;
     local.clear();

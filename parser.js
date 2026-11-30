@@ -33,74 +33,110 @@
   }
 
   function region(label) {
-    const terms = label.toLowerCase().replace(/\./g, '').split(/[,;/]|\band\b/).map(x => x.trim());
-    const standard = /^(general american|genam|gen am|ga|us|usa|united states|american english|received pronunciation|rp|uk|united kingdom|british english|standard southern british(?: english)?|ssbe)$/;
-    // A specific dialect or usage qualifier must not be promoted to a standard accent.
-    if (terms.some(term => term && !standard.test(term) && !/^(canada|canadian english|ireland)$/.test(term))) return { us: 0, uk: 0 };
+    // Wiktionary accent parameters are lists of independent labels. An unknown
+    // label (e.g. CA or a phonetic qualifier) does not negate an explicit GA.
+    const terms = label.toLowerCase()
+      .replace(/<<([^<>]+)>>/g, (_, value) => value.split('!')[0])
+      .replace(/\[\[(?:[^\]|]+\|)?([^\]]+)\]\]/g, '$1')
+      .replace(/\./g, '')
+      .replace(/[()]/g, ',')
+      .split(/[,;/]|\b(?:and|or)\b/)
+      .map(x => x.replace(/^[\s:–—-]+|[\s:–—-]+$/g, '').replace(/\s+/g, ' ').trim());
     let us = 0, uk = 0;
     for (const term of terms) {
-      if (/^(general american|genam|gen am|ga|us|usa|united states|american english)$/.test(term)) us = Math.max(us, /^(general american|genam|gen am|ga)$/.test(term) ? 2 : 1);
-      if (/^(received pronunciation|rp|uk|united kingdom|british english|standard southern british(?: english)?|ssbe)$/.test(term)) uk = Math.max(uk, 1);
+      if (/^(?:general american(?: english)?|gen[ -]?am|ga)$/.test(term)) us = 2;
+      else if (/^(?:us|usa|united states|american|american english|american accent|us english|ame)$/.test(term)
+        || /^(?:(?:north|south|east|west|northern|southern|eastern|western|central|midwestern|northeastern|northwestern|southeastern|southwestern|upper midwestern) )?(?:us|usa|united states)$/.test(term)
+        || /^(?:dialects? of|accents? (?:of|in)|some dialects? of|some accents? (?:of|in)) (?:the )?(?:us|usa|united states)$/.test(term)
+        || /^(?:new york|ny|new england|california|aave|african-american vernacular|african american english)$/.test(term)) us = Math.max(us, 1);
+      if (/^(?:received pronunciation|rp|standard southern british(?: english)?|ssbe?|standard british english)$/.test(term)) uk = 2;
+      else if (/^(?:uk|united kingdom|british|british english|british accent|bre)$/.test(term)
+        || /^(?:(?:north|south|northern|southern|eastern|western|central|southwest|northwest|southeast|northeast) )?(?:england|scotland|wales|northern ireland)$/.test(term)
+        || /^(?:scottish(?: english)?|welsh(?: english)?|london|yorkshire|lancashire|northumbria|midlands)$/.test(term)) uk = Math.max(uk, 1);
     }
     return { us, uk };
   }
 
-  function labels(line, ts) {
-    let us = 0, uk = 0;
-    for (const t of ts) {
-      const [name, language, ...values] = t.parts;
-      if (/^(a|accent|q|qualifier|qual)$/i.test(name) && language?.toLowerCase() === 'en') {
-        for (const value of values) {
-          const r = region(value);
-          us = Math.max(us, r.us); uk = Math.max(uk, r.uk);
-        }
-      }
-    }
-    // Some entries use a literal label rather than an accent template.
-    const bare = line.replace(/\{\{.*?\}\}/g, '');
-    const leading = bare.match(/^\s*[*#:]+\s*\(([^)]+)\)/);
-    if (leading) { const r = region(leading[1]); us = Math.max(us, r.us); uk = Math.max(uk, r.uk); }
-    return { us, uk };
+  function cotCaught(label) {
+    const value = label.toLowerCase().replace(/[‐‑‒–—]/g, '-');
+    if (!/\bcot-caught\b/.test(value)) return null;
+    if (/\b(?:without(?: the)?|non-|no |not )\s*cot-caught\b/.test(value)) return false;
+    return true;
   }
 
-  function enPRAccent(t) {
+  function otherRegion(label) {
+    const terms = label.toLowerCase().replace(/\./g, '').split(/[,;/]|\b(?:and|or)\b/).map(x => x.trim());
+    return terms.some(term => /^(?:ca|canada|canadian(?: english| dialects)?|au|aue|australia|australian(?: english)?|nz|nze|new zealand|ireland|irish(?: english)?|ine|india|indian(?: english)?|south africa|singapore|malaysia)$/.test(term));
+  }
+
+  function accentState(label, inherited) {
+    const r = region(label);
+    const merger = cotCaught(label);
+    const foreign = !r.us && !r.uk && otherRegion(label);
+    const inheritRegion = merger !== null && !foreign && !r.us && !r.uk && inherited && (inherited.us || inherited.uk);
+    const us = inheritRegion ? inherited.us : r.us;
+    const uk = inheritRegion ? inherited.uk : r.uk;
+    const sameRegion = inherited && ((us && inherited.us) || (uk && inherited.uk));
+    return {
+      us, uk, blocked: !us && !uk, foreign,
+      merger: merger !== null ? merger : (sameRegion ? inherited.merger ?? null : null)
+    };
+  }
+
+  function accentTemplate(t, inherited) {
+    const [name, language, ...values] = t.parts;
+    if (!/^(a|accent|q|qualifier|qual)$/i.test(name) || language?.toLowerCase() !== 'en') return null;
+    return accentState(values.join(','), inherited);
+  }
+
+  function combineAccents(a, b) {
+    if (!a) return b;
+    const us = Math.max(a.us, b.us), uk = Math.max(a.uk, b.uk);
+    const merger = a.merger !== null && b.merger !== null && a.merger !== b.merger
+      ? null : b.merger ?? a.merger ?? null;
+    return { us, uk, blocked: !us && !uk, foreign: !us && !uk && (a.foreign || b.foreign), merger };
+  }
+
+  function enPRAccent(t, inherited) {
     if (t.parts[0].toLowerCase() !== 'enpr') return null;
     const accents = t.parts.slice(1).filter(value => /^aa?=/i.test(value));
     if (!accents.length) return null;
-    let us = 0, uk = 0, blocked = false;
+    let result = null;
     for (const accent of accents) {
-      const r = region(accent.slice(accent.indexOf('=') + 1));
-      us = Math.max(us, r.us); uk = Math.max(uk, r.uk);
-      if (!r.us && !r.uk) blocked = true;
+      result = combineAccents(result, accentState(accent.slice(accent.indexOf('=') + 1), inherited));
     }
-    return { us, uk, blocked };
+    return result;
   }
 
   function ipaFrom(t, outer) {
     if (t.parts[0].toLowerCase() !== 'ipa' || t.parts[1]?.toLowerCase() !== 'en') return [];
     const named = new Map();
-    let shared = { ...outer };
+    let shared = null;
     for (const value of t.parts.slice(2)) {
       const match = value.match(/^a{1,2}(\d+)=(.*)$/i);
       if (match) {
-        const r = region(match[2]);
-        named.set(Number(match[1]), { ...r, blocked: !r.us && !r.uk });
+        const number = Number(match[1]);
+        named.set(number, combineAccents(named.get(number), accentState(match[2], outer)));
       }
       const qualifier = value.match(/^a{1,2}=(.*)$/i);
       if (qualifier) {
-        const r = region(qualifier[1]);
-        shared = { ...r, blocked: !r.us && !r.uk };
+        shared = combineAccents(shared, accentState(qualifier[1], outer));
       }
     }
+    shared ||= outer;
     const result = [];
     let number = 0;
     for (const value of t.parts.slice(2)) {
-      const inline = value.match(/<a:([^>]+)>/i);
-      const v = value.replace(/<(?:a|aa|q|qq|ref):[^>]*>/gi, '').trim();
+      const inline = value.match(/<(?:a|aa):((?:<<[^<>]*>>|[^<>])*)>/i);
+      const v = value.replace(/<(?:a|aa|q|qq|ref):(?:<<[^<>]*>>|[^<>])*>/gi, '').trim();
       if (/^(\/[^/\n]+\/|\[[^\]\n]+\])$/u.test(v)) {
         number++;
-        const r = inline ? region(inline[1]) : named.get(number) || shared;
-        if (r.us || r.uk) result.push({ ipa: v, us: r.us, uk: r.uk });
+        const specific = named.get(number);
+        const base = specific && (specific.us || specific.uk || specific.foreign) ? specific
+          : (shared.us || shared.uk ? { ...shared, merger: specific?.merger ?? shared.merger ?? null } : specific || shared);
+        const inlineAccent = inline && accentState(inline[1], base);
+        const r = inlineAccent && (inlineAccent.us || inlineAccent.uk || inlineAccent.foreign) ? inlineAccent : base;
+        if (r.us || r.uk) result.push({ ipa: v, us: r.us, uk: r.uk, merger: r.merger ?? null });
         else if (!inline && !r.blocked) result.push({ ipa: v, common: true });
       }
     }
@@ -127,38 +163,56 @@
       if (!bullet) continue;
       const depth = bullet[1].trim().length;
       const ts = templates(line);
-      let r = labels(line, ts);
-      const explicit = /\{\{(?:a|accent|q|qualifier|qual)\|en\|/i.test(line) || /^\s*[*#:]+\s*\(/.test(line);
-      if (explicit && !r.us && !r.uk) r = { ...r, blocked: true };
-      if (!explicit && depth > 1 && parent[depth - 1]) r = parent[depth - 1];
-      parent[depth] = r;
-      parent.length = depth + 1;
+      const leading = line.match(/^\s*[*#:]+\s*\(([^)]+)\)/);
+      const literal = leading && accentState(leading[1]);
+      const inherited = depth > 1 && parent[depth - 1];
+      let current = literal || inherited || { us: 0, uk: 0, merger: null };
       // enPR often carries the accent for the immediately following IPA template.
-      let enpr = null;
+      let enpr = null, accentGroup = null;
       for (const t of ts) {
-        if (t.parts[0].toLowerCase() === 'enpr') enpr = enPRAccent(t);
+        const accent = accentTemplate(t, current);
+        if (accent) {
+          accentGroup = combineAccents(accentGroup, accent);
+          current = accentGroup;
+        } else if (t.parts[0].toLowerCase() === 'enpr') enpr = enPRAccent(t, current);
         else if (t.parts[0].toLowerCase() === 'ipa') {
-          candidates.push(...ipaFrom(t, enpr || r));
-          enpr = null;
+          const found = ipaFrom(t, enpr || current);
+          candidates.push(...found);
+          // Wiktionary can nest a qualified IPA variant beneath another IPA.
+          if (found.length && found.every(c => c.us === found[0].us && c.uk === found[0].uk && c.merger === found[0].merger))
+            current = { us: found[0].us || 0, uk: found[0].uk || 0, merger: found[0].merger, blocked: false };
+          else if (!found.length && t.parts.some(value => /^aa?(?:\d+)?=/i.test(value)))
+            current = { us: 0, uk: 0, merger: null, blocked: true };
+          enpr = null; accentGroup = null;
         }
       }
+      parent[depth] = enpr || current;
+      parent.length = depth + 1;
     }
     const american = candidates.find(c => c.us === 2) || candidates.find(c => c.us === 1);
+    const americanMerged = candidates.find(c => c.us === 2 && c.merger === true)
+      || candidates.find(c => c.us === 1 && c.merger === true);
     const common = candidates.find(c => c.common);
-    const british = candidates.find(c => c.uk);
+    const british = candidates.find(c => c.uk === 2) || candidates.find(c => c.uk === 1);
     if (!american && !common && !british) return null;
-    return { kind: 'pronunciations', american: american?.ipa || null, common: common?.ipa || null, british: british?.ipa || null };
+    const variants = { kind: 'pronunciations', american: american?.ipa || null, common: common?.ipa || null, british: british?.ipa || null };
+    if (americanMerged) variants.americanMerged = americanMerged.ipa;
+    return variants;
   }
 
-  function choosePronunciation(variants, preference = 'american') {
+  function choosePronunciation(variants, preference = 'american', preferCotCaughtMerger = false) {
     if (!variants || variants.kind === 'missing') return null;
     const order = preference === 'british' ? ['british', 'common', 'american'] : ['american', 'common', 'british'];
-    for (const kind of order) if (variants[kind]) return { kind, ipa: variants[kind] };
+    for (const kind of order) {
+      if (kind === 'american' && preference !== 'british' && preferCotCaughtMerger && variants.americanMerged)
+        return { kind, ipa: variants.americanMerged };
+      if (variants[kind]) return { kind, ipa: variants[kind] };
+    }
     return null;
   }
 
-  function parsePronunciation(wikitext, preference = 'american') {
-    return choosePronunciation(parsePronunciations(wikitext), preference);
+  function parsePronunciation(wikitext, preference = 'american', preferCotCaughtMerger = false) {
+    return choosePronunciation(parsePronunciations(wikitext), preference, preferCotCaughtMerger);
   }
 
   const api = { parsePronunciation, parsePronunciations, choosePronunciation, region, templates };

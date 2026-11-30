@@ -12,4 +12,5 @@ input[type="checkbox"]:checked { background: #aab7c2; border-color: #aab7c2; }
 input[type="checkbox"]:checked::after { transform: translateX(14px); background: #303236; }
 input[type="checkbox"]:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 input[type="checkbox"]:disabled { opacity: .55; cursor: wait; }
+input[type="checkbox"]#cotCaughtMerger:disabled { cursor: default; }
 #error { margin: 8px 0 0; color: #f0c0c0; font-size: 12px; }

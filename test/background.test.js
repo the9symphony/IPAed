@@ -1,0 +1,67 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+test('toolbar settings control requests and reverse priority without a second fetch', async () => {
+  const stored = new Map();
+  let listener, requests = 0;
+  const pages = {
+    mixed: '==English==\n===Pronunciation===\n* {{IPA|en|/us/|a=US}}\n* {{IPA|en|/common/}}\n* {{IPA|en|/uk/|a=UK}}',
+    shared: '==English==\n===Pronunciation===\n* {{IPA|en|/us/|a=US}}\n* {{IPA|en|/common/}}',
+    pour: '==English==\n===Pronunciation===\n* {{enPR|pô|a=RP}}, {{IPA|en|/pɔː/}}\n* {{enPR|pôr|a=GenAm}}, {{IPA|en|/poɹ/}}',
+    water: '==English==\n===Pronunciation===\n* {{IPA|en|/ˈwɔː.tə/|a=RP}}\n* {{a|en|GA}}\n** {{IPA|en|/ˈwɔ.tɚ/|a=non-cot-caught}}\n** {{IPA|en|/ˈwɑ.tɚ/|a=cot-caught}}'
+  };
+  const chrome = {
+    storage: { local: {
+      async get(key) { return { [key]: stored.get(key) }; },
+      async set(values) { for (const [key, value] of Object.entries(values)) stored.set(key, value); },
+      async remove(key) { stored.delete(key); }
+    } },
+    runtime: { onMessage: { addListener(fn) { listener = fn; } } }
+  };
+  const context = vm.createContext({ chrome, URL, URLSearchParams, AbortController, setTimeout, clearTimeout,
+    fetch: async url => {
+      requests++;
+      const word = url.searchParams.get('page');
+      return { ok: true, json: async () => ({ parse: { wikitext: pages[word] } }) };
+    }
+  });
+  function load(file) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), context, { filename: file });
+  }
+  context.importScripts = (...files) => files.forEach(load);
+  load('background.js');
+  const send = word => new Promise(resolve => listener({ type: 'lookup', word }, {}, resolve));
+
+  stored.set('ipaedSettings', { enabled: false, preference: 'american' });
+  assert.equal((await send('mixed')).result.kind, 'disabled');
+  assert.equal(requests, 0);
+
+  stored.set('ipaedSettings', { enabled: true, preference: 'american' });
+  assert.equal((await send('mixed')).result.kind, 'american');
+  stored.set('ipaedSettings', { enabled: true, preference: 'british' });
+  assert.equal((await send('mixed')).result.kind, 'british');
+  assert.equal(requests, 1);
+
+  assert.equal((await send('shared')).result.kind, 'common');
+  assert.equal(requests, 2);
+
+  stored.set('ipaedSettings', { enabled: true, preference: 'american' });
+  assert.deepEqual(JSON.parse(JSON.stringify((await send('pour')).result)), { kind: 'american', ipa: '/poɹ/' });
+  stored.set('ipaedSettings', { enabled: true, preference: 'british' });
+  assert.deepEqual(JSON.parse(JSON.stringify((await send('pour')).result)), { kind: 'british', ipa: '/pɔː/' });
+  assert.equal(requests, 3);
+
+  stored.set('ipaedSettings', { enabled: true, preference: 'american', cotCaughtMerger: false });
+  assert.deepEqual(JSON.parse(JSON.stringify((await send('water')).result)),
+    { kind: 'american', ipa: '/ˈwɔ.tɚ/' });
+  stored.set('ipaedSettings', { enabled: true, preference: 'american', cotCaughtMerger: true });
+  assert.deepEqual(JSON.parse(JSON.stringify((await send('water')).result)),
+    { kind: 'american', ipa: '/ˈwɑ.tɚ/' });
+  stored.set('ipaedSettings', { enabled: true, preference: 'british', cotCaughtMerger: true });
+  assert.deepEqual(JSON.parse(JSON.stringify((await send('water')).result)),
+    { kind: 'british', ipa: '/ˈwɔː.tə/' });
+  assert.equal(requests, 4);
+});
