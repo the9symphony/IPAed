@@ -10,7 +10,7 @@
   "background": {"service_worker": "background.js"},
   "content_scripts": [{
     "matches": ["http://*/*", "https://*/*"],
-    "js": ["settings.js", "tooltip.js", "selection.js"],
+    "js": ["settings.js", "copy-ipa.js", "tooltip.js", "selection.js"],
     "run_at": "document_idle",
     "all_frames": false
   }]

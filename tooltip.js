@@ -12,6 +12,11 @@
       "Segoe UI", "Noto Sans", "DejaVu Sans", sans-serif; overflow-wrap: anywhere; }
     .word { font-size: 16px; font-weight: 600; margin-bottom: 5px; }
     .result { font-family: "Noto Sans", "DejaVu Sans", "Segoe UI", system-ui, sans-serif; font-size: 18px; color: #fff; }
+    .ipaed-copy { display: inline-flex; vertical-align: middle; align-items: center; justify-content: center;
+      width: 22px; height: 22px; margin-left: 5px; padding: 2px; border: 0; border-radius: 3px;
+      background: transparent; color: #d5d7da; cursor: pointer; }
+    .ipaed-copy:hover { color: #fff; background: #ffffff18; }
+    .ipaed-copy:focus-visible { outline: 1px solid #fff; }
     .status { font-size: 14px; color: #d5d7da; }
     .region { color: #b7cde0; font: 14px/1.4 system-ui, "Segoe UI", sans-serif; }
     .footer { margin-top: 8px; display: flex; align-items: center; gap: 12px; }
@@ -52,10 +57,12 @@
     link.href = `https://en.wiktionary.org/wiki/${encodeURIComponent(word.replace(/ /g, '_')).replace(/'/g, '%27')}`;
     resultEl.replaceChildren();
     retry.hidden = state.kind !== 'error';
-    if (state.kind === 'american') resultEl.textContent = state.ipa;
-    else if (state.kind === 'british' || state.kind === 'common') {
-      const label = document.createElement('span'); label.className = 'region'; label.textContent = state.kind === 'british' ? 'British: ' : 'Common: ';
-      resultEl.append(label, document.createTextNode(state.ipa));
+    if (state.kind === 'american' || state.kind === 'british' || state.kind === 'common') {
+      if (state.kind !== 'american') {
+        const label = document.createElement('span'); label.className = 'region'; label.textContent = state.kind === 'british' ? 'British: ' : 'Common: ';
+        resultEl.append(label);
+      }
+      resultEl.append(document.createTextNode(state.ipa), IPAedCopy.button(state.ipa));
     } else {
       resultEl.className = 'result status';
       resultEl.textContent = state.kind === 'loading' ? 'Looking up…' : state.kind === 'error' ? 'Lookup failed' : 'Pronunciation not found';

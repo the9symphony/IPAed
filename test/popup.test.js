@@ -28,6 +28,7 @@ test('manual popup lookup focuses, validates, renders, and ignores stale respons
     },
     chrome: { runtime: { sendMessage(message, callback) { sent.push({ message, callback }); }, lastError: null } },
     IPAedAPI: { entryUrl: word => `https://en.wiktionary.org/wiki/${encodeURIComponent(word)}` },
+    IPAedCopy: { button: ipa => ({ ipa, type: 'copy-button' }) },
     IPAedSettings: { read: async () => ({ enabled: false, preference: 'american', cotCaughtMerger: false }), write: async value => value }
   });
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'popup.js'), 'utf8'), context);
@@ -55,13 +56,15 @@ test('manual popup lookup focuses, validates, renders, and ignores stale respons
   input.fire('input'); form.fire('submit');
   sent[1].callback({ result: { kind: 'american', ipa: '/ˈɛv.(ə.)ɹi/' } });
   sent[0].callback({ result: { kind: 'british', ipa: '/wrong/' } });
-  assert.equal(result.textContent, '/ˈɛv.(ə.)ɹi/');
+  assert.equal(result.children[0].textContent, '/ˈɛv.(ə.)ɹi/');
+  assert.equal(result.children[1].ipa, '/ˈɛv.(ə.)ɹi/');
 
   input.value = 'scheduler';
   input.fire('input'); form.fire('submit');
   sent[2].callback({ result: { kind: 'british', ipa: '/ˈʃɛdjələ/' } });
   assert.equal(result.children[0].textContent, 'British: ');
   assert.equal(result.children[1].textContent, '/ˈʃɛdjələ/');
+  assert.equal(result.children[2].ipa, '/ˈʃɛdjələ/');
 
   input.value = 'expected';
   input.fire('input'); form.fire('submit');

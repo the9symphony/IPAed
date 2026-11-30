@@ -30,12 +30,14 @@
     result.hidden = false;
     result.className = '';
     result.replaceChildren();
-    if (state.kind === 'american') result.textContent = state.ipa;
-    else if (state.kind === 'british' || state.kind === 'common') {
-      const label = document.createElement('span');
-      label.className = 'region';
-      label.textContent = state.kind === 'british' ? 'British: ' : 'Common: ';
-      result.append(label, document.createTextNode(state.ipa));
+    if (state.kind === 'american' || state.kind === 'british' || state.kind === 'common') {
+      if (state.kind !== 'american') {
+        const label = document.createElement('span');
+        label.className = 'region';
+        label.textContent = state.kind === 'british' ? 'British: ' : 'Common: ';
+        result.append(label);
+      }
+      result.append(document.createTextNode(state.ipa), IPAedCopy.button(state.ipa));
     } else {
       result.className = 'status';
       result.textContent = state.kind === 'loading' ? 'Looking up…'

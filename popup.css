@@ -25,6 +25,9 @@ input[type="checkbox"]#cotCaughtMerger:disabled { cursor: default; }
 #lookup-result { margin-top: 11px; color: #fff; font: 18px/1.45 "Noto Sans", "DejaVu Sans", "Segoe UI", system-ui, sans-serif; overflow-wrap: anywhere; user-select: text; }
 #lookup-result.status { color: #d5d7da; font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
 #lookup-result .region { color: #b7cde0; font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+#lookup-result .ipaed-copy { display: inline-flex; vertical-align: middle; align-items: center; justify-content: center; width: 22px; height: 22px; margin-left: 5px; padding: 2px; border: 0; border-radius: 3px; background: transparent; color: #d5d7da; cursor: pointer; }
+#lookup-result .ipaed-copy:hover { color: #fff; background: #ffffff18; }
+#lookup-result .ipaed-copy:focus-visible { outline: 1px solid #fff; }
 #lookup-source { display: inline-block; margin-top: 6px; color: #d5d7da; font-size: 11px; text-decoration: none; }
 #lookup-source:hover { text-decoration: underline; }
 [hidden] { display: none !important; }
