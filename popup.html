@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IPAed</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main>
+    <h1>IPAed</h1>
+    <div class="row">
+      <span class="name">Enabled</span>
+      <label class="control">
+        <span>Off</span>
+        <input id="enabled" type="checkbox" role="switch" aria-label="IPAed enabled" checked disabled>
+        <span>On</span>
+      </label>
+    </div>
+    <div class="row">
+      <span class="name">Priority</span>
+      <label class="control">
+        <span>American</span>
+        <input id="british" type="checkbox" role="switch" aria-label="British pronunciation first" disabled>
+        <span>British</span>
+      </label>
+    </div>
+    <p id="error" hidden>Could not save settings.</p>
+  </main>
+  <script src="settings.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

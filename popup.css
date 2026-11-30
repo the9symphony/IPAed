@@ -1,0 +1,15 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { width: 278px; background: #303236; color: #fff; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { padding: 16px 17px 14px; }
+h1 { margin: 0 0 13px; font-size: 16px; font-weight: 600; }
+.row { display: flex; justify-content: space-between; align-items: center; min-height: 42px; gap: 10px; border-top: 1px solid #56585c; }
+.name { font-weight: 500; }
+.control { display: inline-flex; align-items: center; gap: 6px; color: #d5d7da; font-size: 11px; cursor: pointer; white-space: nowrap; }
+input[type="checkbox"] { appearance: none; position: relative; width: 32px; height: 18px; margin: 0; border: 1px solid #9da0a5; border-radius: 12px; background: #686b70; cursor: pointer; }
+input[type="checkbox"]::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; transition: transform 90ms ease; }
+input[type="checkbox"]:checked { background: #aab7c2; border-color: #aab7c2; }
+input[type="checkbox"]:checked::after { transform: translateX(14px); background: #303236; }
+input[type="checkbox"]:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+input[type="checkbox"]:disabled { opacity: .55; cursor: wait; }
+#error { margin: 8px 0 0; color: #f0c0c0; font-size: 12px; }
