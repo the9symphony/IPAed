@@ -3,6 +3,9 @@
   const enabled = document.getElementById('enabled');
   const british = document.getElementById('british');
   const cotCaughtMerger = document.getElementById('cotCaughtMerger');
+  const siteRow = document.getElementById('site-row');
+  const siteEnabled = document.getElementById('site-enabled');
+  const siteHost = document.getElementById('site-host');
   const error = document.getElementById('error');
   const form = document.getElementById('lookup-form');
   const wordInput = document.getElementById('lookup-word');
@@ -11,6 +14,9 @@
   const wordPattern = /^[A-Za-z]+(?:['’][A-Za-z]+)*(?:-[A-Za-z]+(?:['’][A-Za-z]+)*)*$/u;
   let queue = Promise.resolve();
   let searchSequence = 0;
+  let siteHostname = null;
+  let siteQueue = Promise.resolve();
+  let siteRevision = 0;
   function updateControls() {
     cotCaughtMerger.disabled = british.disabled || british.checked;
   }
@@ -26,6 +32,16 @@
   enabled.addEventListener('change', save);
   british.addEventListener('change', () => { updateControls(); save(); });
   cotCaughtMerger.addEventListener('change', save);
+  siteEnabled.addEventListener('change', () => {
+    if (!siteHostname) return;
+    const value = siteEnabled.checked;
+    const revision = ++siteRevision;
+    error.hidden = true;
+    siteQueue = siteQueue.catch(() => {}).then(() => IPAedSites.write(siteHostname, value)).catch(() => {
+      error.hidden = false;
+      if (revision === siteRevision) siteEnabled.checked = !value;
+    });
+  });
   function showResult(state) {
     result.hidden = false;
     result.className = '';
@@ -83,4 +99,20 @@
     british.disabled = false;
     updateControls();
   }).catch(() => { error.hidden = false; });
+  chrome.tabs.query({ active: true, currentWindow: true }, tabs => {
+    const tabId = tabs?.[0]?.id;
+    if (typeof tabId !== 'number') return;
+    chrome.tabs.sendMessage(tabId, { type: 'siteInfo' }, async response => {
+      if (chrome.runtime.lastError || !response?.hostname || !IPAedSites.key(response.hostname)) return;
+      try {
+        const hostname = response.hostname.toLowerCase();
+        const on = await IPAedSites.read(hostname);
+        siteHostname = hostname;
+        siteHost.textContent = hostname;
+        siteEnabled.checked = on;
+        siteEnabled.disabled = false;
+        siteRow.hidden = false;
+      } catch (_error) { error.hidden = false; }
+    });
+  });
 })();

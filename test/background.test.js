@@ -37,7 +37,7 @@ test('toolbar settings control requests and reverse priority without a second fe
   }
   context.importScripts = (...files) => files.forEach(load);
   load('background.js');
-  const send = word => new Promise(resolve => listener({ type: 'lookup', word }, {}, resolve));
+  const send = word => new Promise(resolve => listener({ type: 'lookup', word }, { url: 'https://example.com/article' }, resolve));
 
   stored.set('ipaedSettings', { enabled: false, preference: 'american' });
   assert.equal((await send('mixed')).result.kind, 'disabled');
@@ -78,6 +78,20 @@ test('toolbar settings control requests and reverse priority without a second fe
   assert.equal((await manual('unfindableword')).result.kind, 'missing');
   assert.equal((await manual('failure')).error, 'Lookup failed');
   assert.equal((await send('several')).result.kind, 'disabled', 'on-page lookup stays off');
+  stored.set('ipaedSettings', { enabled: true, preference: 'american' });
+  stored.set('ipaedSite:example.com', false);
+  const before = requests;
+  assert.equal((await send('newword')).result.kind, 'disabled');
+  assert.equal(requests, before, 'disabled site does not make an API request');
+  const otherSite = await new Promise(resolve => listener(
+    { type: 'lookup', word: 'mixed' }, { url: 'https://other.com/different-path?query=1' }, resolve));
+  assert.equal(otherSite.result.kind, 'american', 'a disabled site does not disable other hostnames');
+  assert.equal(requests, before, 'another site can reuse the shared pronunciation cache');
+  assert.deepEqual(JSON.parse(JSON.stringify((await manual('pour')).result)), { kind: 'american', ipa: '/poɹ/' },
+    'manual lookup ignores both automatic controls');
+  stored.delete('ipaedSite:example.com');
+  assert.equal((await send('newword')).result.kind, 'missing');
+  assert.equal(requests, before + 1);
 });
 
 test('inflected lookup prefers exact IPA and caches a conservative derived fallback', async () => {
@@ -106,7 +120,7 @@ test('inflected lookup prefers exact IPA and caches a conservative derived fallb
   context.importScripts = (...files) => files.forEach(file => vm.runInContext(
     fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), context, { filename: file }));
   context.importScripts('background.js');
-  const lookup = word => new Promise(resolve => listener({ type: 'lookup', word }, {}, resolve));
+  const lookup = word => new Promise(resolve => listener({ type: 'lookup', word }, { url: 'https://example.com/article' }, resolve));
   assert.deepEqual(JSON.parse(JSON.stringify((await lookup('cats')).result)), { kind: 'common', ipa: '/kæts/' });
   assert.deepEqual(calls, ['cats'], 'exact IPA does not fetch the lemma');
   assert.deepEqual(JSON.parse(JSON.stringify((await lookup('dogs')).result)), { kind: 'american', ipa: '/dɔɡz/' });

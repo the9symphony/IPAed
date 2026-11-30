@@ -1,4 +1,4 @@
-importScripts('parser.js', 'inflection.js', 'api.js', 'cache.js', 'settings.js');
+importScripts('parser.js', 'inflection.js', 'api.js', 'cache.js', 'settings.js', 'sites.js');
 const pending = new Map();
 let requestQueue = Promise.resolve();
 async function variantsFor(word) {
@@ -18,17 +18,22 @@ async function variantsFor(word) {
   }
   return pending.get(word);
 }
-chrome.runtime.onMessage.addListener((message, _sender, reply) => {
+chrome.runtime.onMessage.addListener((message, sender, reply) => {
   const manual = message?.type === 'manualLookup';
   if ((!manual && message?.type !== 'lookup') || typeof message.word !== 'string' || message.word.length > 80) return;
   const word = message.word.normalize('NFC').toLocaleLowerCase('en-US');
   (async () => {
     try {
       const settings = await IPAedSettings.read();
-      if (!manual && !settings.enabled) { reply({ result: { kind: 'disabled' } }); return; }
+      const hostname = manual ? null : IPAedSites.hostnameFromUrl(sender.url);
+      if (!manual && (!settings.enabled || !hostname || !await IPAedSites.read(hostname))) {
+        reply({ result: { kind: 'disabled' } }); return;
+      }
       const variants = await variantsFor(word);
       const latest = await IPAedSettings.read();
-      if (!manual && !latest.enabled) { reply({ result: { kind: 'disabled' } }); return; }
+      if (!manual && (!latest.enabled || !await IPAedSites.read(hostname))) {
+        reply({ result: { kind: 'disabled' } }); return;
+      }
       reply({ result: IPAedParser.choosePronunciation(variants, latest.preference, latest.cotCaughtMerger) || { kind: 'missing' } });
     } catch (_error) { reply({ error: 'Lookup failed' }); }
   })();

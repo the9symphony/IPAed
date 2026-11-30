@@ -5,7 +5,7 @@ const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'u
 const release = path.join(root, 'chrome-store', 'release');
 const unpacked = path.join(release, 'unpacked');
 const zipPath = path.join(release, `IPAed-v${manifest.version}.zip`);
-const files = ['manifest.json', 'parser.js', 'inflection.js', 'api.js', 'cache.js', 'settings.js', 'background.js', 'copy-ipa.js', 'tooltip.js', 'selection.js', 'popup.html', 'popup.css', 'popup.js', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'icons/icon16.png', 'icons/icon32.png', 'icons/icon48.png', 'icons/icon128.png'];
+const files = ['manifest.json', 'parser.js', 'inflection.js', 'api.js', 'cache.js', 'settings.js', 'sites.js', 'background.js', 'copy-ipa.js', 'tooltip.js', 'selection.js', 'popup.html', 'popup.css', 'popup.js', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'icons/icon16.png', 'icons/icon32.png', 'icons/icon48.png', 'icons/icon128.png'];
 const notices = `# Third-party notices
 
 No third-party JavaScript packages, bundled dictionaries, pronunciation files, web fonts, or external executable assets are included.

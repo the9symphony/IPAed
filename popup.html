@@ -33,6 +33,14 @@
         <span>On</span>
       </label>
     </div>
+    <div class="row" id="site-row" hidden>
+      <span class="name">Enable on this website<small id="site-host"></small></span>
+      <label class="control">
+        <span>Off</span>
+        <input id="site-enabled" type="checkbox" role="switch" aria-label="Enable IPAed on this website" disabled>
+        <span>On</span>
+      </label>
+    </div>
     <p id="error" hidden>Could not save settings.</p>
     <section class="lookup" aria-labelledby="lookup-heading">
       <h2 id="lookup-heading">Pronunciation lookup</h2>
@@ -45,6 +53,7 @@
     </section>
   </main>
   <script src="settings.js"></script>
+  <script src="sites.js"></script>
   <script src="api.js"></script>
   <script src="copy-ipa.js"></script>
   <script src="popup.js"></script>

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "IPAed",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "description": "Show Wiktionary IPA pronunciation for a selected English word.",
   "icons": {"16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png"},
   "permissions": ["storage"],
@@ -10,7 +10,7 @@
   "background": {"service_worker": "background.js"},
   "content_scripts": [{
     "matches": ["http://*/*", "https://*/*"],
-    "js": ["settings.js", "copy-ipa.js", "tooltip.js", "selection.js"],
+    "js": ["settings.js", "sites.js", "copy-ipa.js", "tooltip.js", "selection.js"],
     "run_at": "document_idle",
     "all_frames": false
   }]

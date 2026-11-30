@@ -4,8 +4,11 @@
   const wordPattern = /^[A-Za-z]+(?:['’][A-Za-z]+)*(?:-[A-Za-z]+(?:['’][A-Za-z]+)*)*$/u;
   let timer = null, currentKey = '', sequence = 0, anchorRange = null, selecting = false, dismissedSignature = null;
   let settings = null;
+  let siteEnabled = null;
   let active = true;
   const local = new Map();
+  const siteKey = IPAedSites.key(location.hostname);
+  function automaticEnabled() { return active && settings?.enabled && siteEnabled === true; }
   function contextInvalidated(error) { return /Extension context invalidated/i.test(String(error?.message || error)); }
   function signature() {
     const s = getSelection();
@@ -40,11 +43,14 @@
     document.removeEventListener('keydown', onKeyDown, true);
     removeEventListener('scroll', onScroll, true);
     removeEventListener('resize', onResize);
-    try { chrome.storage.onChanged.removeListener(onSettingsChanged); } catch (_error) { /* Extension was reloaded. */ }
+    try {
+      chrome.storage.onChanged.removeListener(onStorageChanged);
+      chrome.runtime.onMessage.removeListener(onMessage);
+    } catch (_error) { /* Extension was reloaded. */ }
     tooltip.host.remove();
   }
   function request(word, token, force = false) {
-    if (!active || !settings?.enabled) return;
+    if (!automaticEnabled()) return;
     const key = word.toLocaleLowerCase('en-US');
     if (!force && local.has(key)) { tooltip.show(word, local.get(key), rect, () => request(word, token, true)); return; }
     tooltip.show(word, { kind: 'loading' }, rect, () => request(word, token, true));
@@ -54,7 +60,7 @@
         try { lastError = chrome.runtime.lastError; }
         catch (error) { if (contextInvalidated(error)) { deactivate(); return; } lastError = error; }
         if (contextInvalidated(lastError)) { deactivate(); return; }
-        if (!active || token !== sequence || currentKey !== key) return;
+        if (!automaticEnabled() || token !== sequence || currentKey !== key) return;
         if (response?.result?.kind === 'disabled') { dismiss(); return; }
         const state = lastError || response?.error ? { kind: 'error' } : response?.result || { kind: 'error' };
         if (state.kind !== 'error') local.set(key, state);
@@ -62,12 +68,12 @@
       });
     } catch (error) {
       if (contextInvalidated(error)) { deactivate(); return; }
-      if (active && token === sequence && currentKey === key) tooltip.show(word, { kind: 'error' }, rect, () => request(word, token, true));
+      if (automaticEnabled() && token === sequence && currentKey === key) tooltip.show(word, { kind: 'error' }, rect, () => request(word, token, true));
     }
   }
   function update() {
     timer = null;
-    if (!active || !settings?.enabled) return;
+    if (!automaticEnabled()) return;
     if (selecting) return;
     const selectedAt = signature();
     if (sameSignature(selectedAt, dismissedSignature)) return;
@@ -90,18 +96,29 @@
   function onKeyDown(event) { if (!active) return; if (event.key === 'Escape') { dismissedSignature = signature(); dismiss(); } }
   function onScroll() { if (active) tooltip.position(); }
   function onResize() { if (active) tooltip.position(); }
-  function onSettingsChanged(changes, area) {
-    if (!active) return;
-    if (area !== 'local' || !changes[IPAedSettings.key]) return;
-    const next = IPAedSettings.normalize(changes[IPAedSettings.key].newValue);
-    const changed = settings?.enabled !== next.enabled || settings?.preference !== next.preference
-      || settings?.cotCaughtMerger !== next.cotCaughtMerger;
-    settings = next;
+  function onStorageChanged(changes, area) {
+    if (!active || area !== 'local') return;
+    let changed = false;
+    if (changes[IPAedSettings.key]) {
+      const next = IPAedSettings.normalize(changes[IPAedSettings.key].newValue);
+      changed = settings?.enabled !== next.enabled || settings?.preference !== next.preference
+        || settings?.cotCaughtMerger !== next.cotCaughtMerger;
+      settings = next;
+      if (changed) local.clear();
+    }
+    if (siteKey && changes[siteKey]) {
+      const next = changes[siteKey].newValue !== false;
+      changed ||= siteEnabled !== next;
+      siteEnabled = next;
+    }
     if (!changed) return;
-    local.clear();
     dismissedSignature = null;
     dismiss();
-    if (settings.enabled) schedule();
+    if (automaticEnabled()) schedule();
+  }
+  function onMessage(message, _sender, reply) {
+    if (message?.type !== 'siteInfo') return;
+    reply({ hostname: location.hostname });
   }
   document.addEventListener('selectionchange', schedule);
   document.addEventListener('pointerup', onPointerUp);
@@ -112,8 +129,14 @@
   addEventListener('scroll', onScroll, true);
   addEventListener('resize', onResize);
   try {
-    chrome.storage.onChanged.addListener(onSettingsChanged);
-    IPAedSettings.read().then(value => { if (!active) return; settings = value; if (settings.enabled) schedule(); })
+    chrome.storage.onChanged.addListener(onStorageChanged);
+    chrome.runtime.onMessage.addListener(onMessage);
+    Promise.all([IPAedSettings.read(), IPAedSites.read(location.hostname)]).then(([value, enabled]) => {
+      if (!active) return;
+      settings ||= value;
+      siteEnabled ??= enabled;
+      if (automaticEnabled()) schedule();
+    })
       .catch(error => { if (contextInvalidated(error)) deactivate(); });
   } catch (error) { if (contextInvalidated(error)) deactivate(); else throw error; }
 })();
