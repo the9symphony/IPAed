@@ -11,7 +11,9 @@ test('toolbar settings control requests and reverse priority without a second fe
     mixed: '==English==\n===Pronunciation===\n* {{IPA|en|/us/|a=US}}\n* {{IPA|en|/common/}}\n* {{IPA|en|/uk/|a=UK}}',
     shared: '==English==\n===Pronunciation===\n* {{IPA|en|/us/|a=US}}\n* {{IPA|en|/common/}}',
     pour: '==English==\n===Pronunciation===\n* {{enPR|pô|a=RP}}, {{IPA|en|/pɔː/}}\n* {{enPR|pôr|a=GenAm}}, {{IPA|en|/poɹ/}}',
-    water: '==English==\n===Pronunciation===\n* {{IPA|en|/ˈwɔː.tə/|a=RP}}\n* {{a|en|GA}}\n** {{IPA|en|/ˈwɔ.tɚ/|a=non-cot-caught}}\n** {{IPA|en|/ˈwɑ.tɚ/|a=cot-caught}}'
+    water: '==English==\n===Pronunciation===\n* {{IPA|en|/ˈwɔː.tə/|a=RP}}\n* {{a|en|GA}}\n** {{IPA|en|/ˈwɔ.tɚ/|a=non-cot-caught}}\n** {{IPA|en|/ˈwɑ.tɚ/|a=cot-caught}}',
+    several: '==English==\n===Pronunciation===\n* {{IPA|en|/first/|/second/|a=GA}}',
+    britishonly: '==English==\n===Pronunciation===\n* {{IPA|en|/british/|a=RP}}'
   };
   const chrome = {
     storage: { local: {
@@ -25,7 +27,9 @@ test('toolbar settings control requests and reverse priority without a second fe
     fetch: async url => {
       requests++;
       const word = url.searchParams.get('page');
-      return { ok: true, json: async () => ({ parse: { wikitext: pages[word] } }) };
+      if (word === 'failure') throw new Error('network');
+      return { ok: true, json: async () => pages[word]
+        ? { parse: { wikitext: pages[word] } } : { error: { code: 'missingtitle' } } };
     }
   });
   function load(file) {
@@ -64,4 +68,14 @@ test('toolbar settings control requests and reverse priority without a second fe
   assert.deepEqual(JSON.parse(JSON.stringify((await send('water')).result)),
     { kind: 'british', ipa: '/ˈwɔː.tə/' });
   assert.equal(requests, 4);
+
+  stored.set('ipaedSettings', { enabled: false, preference: 'american', cotCaughtMerger: false });
+  const manual = word => new Promise(resolve => listener({ type: 'manualLookup', word }, {}, resolve));
+  assert.deepEqual(JSON.parse(JSON.stringify((await manual('PoUr')).result)), { kind: 'american', ipa: '/poɹ/' });
+  assert.equal(requests, 4, 'manual and automatic lookup share the cache');
+  assert.deepEqual(JSON.parse(JSON.stringify((await manual('several')).result)), { kind: 'american', ipa: '/first/' });
+  assert.deepEqual(JSON.parse(JSON.stringify((await manual('britishOnly')).result)), { kind: 'british', ipa: '/british/' });
+  assert.equal((await manual('unfindableword')).result.kind, 'missing');
+  assert.equal((await manual('failure')).error, 'Lookup failed');
+  assert.equal((await send('several')).result.kind, 'disabled', 'on-page lookup stays off');
 });

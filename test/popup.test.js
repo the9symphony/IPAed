@@ -1,0 +1,81 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+test('manual popup lookup focuses, validates, renders, and ignores stale responses', async () => {
+  class Element {
+    constructor() {
+      this.listeners = new Map(); this.children = []; this.hidden = false;
+      this.checked = false; this.disabled = true; this.value = ''; this.textContent = '';
+    }
+    addEventListener(type, fn) { this.listeners.set(type, fn); }
+    fire(type) { this.listeners.get(type)?.({ preventDefault() {} }); }
+    replaceChildren() { this.children = []; this.textContent = ''; }
+    append(...children) { this.children.push(...children); }
+    focus() { this.focused = true; }
+  }
+  const ids = ['enabled', 'british', 'cotCaughtMerger', 'error', 'lookup-form',
+    'lookup-word', 'lookup-result', 'lookup-source'];
+  const elements = Object.fromEntries(ids.map(id => [id, new Element()]));
+  const sent = [];
+  const context = vm.createContext({
+    document: {
+      getElementById: id => elements[id],
+      createElement: () => new Element(),
+      createTextNode: text => ({ textContent: text })
+    },
+    chrome: { runtime: { sendMessage(message, callback) { sent.push({ message, callback }); }, lastError: null } },
+    IPAedAPI: { entryUrl: word => `https://en.wiktionary.org/wiki/${encodeURIComponent(word)}` },
+    IPAedSettings: { read: async () => ({ enabled: false, preference: 'american', cotCaughtMerger: false }), write: async value => value }
+  });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'popup.js'), 'utf8'), context);
+  await Promise.resolve();
+  const input = elements['lookup-word'], form = elements['lookup-form'];
+  const result = elements['lookup-result'], source = elements['lookup-source'];
+  assert.equal(input.focused, true);
+
+  form.fire('submit');
+  assert.equal(sent.length, 0);
+  assert.equal(result.hidden, true);
+
+  input.value = ' two words ';
+  input.fire('input'); form.fire('submit');
+  assert.equal(sent.length, 0);
+  assert.equal(result.textContent, 'Enter one English word');
+
+  input.value = '  ECONOMICS  ';
+  input.fire('input'); form.fire('submit');
+  assert.deepEqual({ ...sent[0].message }, { type: 'manualLookup', word: 'ECONOMICS' });
+  assert.equal(source.href, 'https://en.wiktionary.org/wiki/ECONOMICS');
+  assert.equal(result.textContent, 'Looking up…');
+
+  input.value = 'every';
+  input.fire('input'); form.fire('submit');
+  sent[1].callback({ result: { kind: 'american', ipa: '/ˈɛv.(ə.)ɹi/' } });
+  sent[0].callback({ result: { kind: 'british', ipa: '/wrong/' } });
+  assert.equal(result.textContent, '/ˈɛv.(ə.)ɹi/');
+
+  input.value = 'scheduler';
+  input.fire('input'); form.fire('submit');
+  sent[2].callback({ result: { kind: 'british', ipa: '/ˈʃɛdjələ/' } });
+  assert.equal(result.children[0].textContent, 'British: ');
+  assert.equal(result.children[1].textContent, '/ˈʃɛdjələ/');
+
+  input.value = 'expected';
+  input.fire('input'); form.fire('submit');
+  sent[3].callback({ result: { kind: 'common', ipa: '/ɪkˈspɛk.tɪd/' } });
+  assert.equal(result.children[0].textContent, 'Common: ');
+
+  input.value = 'unfindable';
+  input.fire('input'); form.fire('submit');
+  sent[4].callback({ result: { kind: 'missing' } });
+  assert.equal(result.textContent, 'Pronunciation not found');
+  assert.equal(source.hidden, false);
+
+  input.value = 'failure';
+  input.fire('input'); form.fire('submit');
+  sent[5].callback({ error: 'Lookup failed' });
+  assert.equal(result.textContent, 'Lookup failed');
+});

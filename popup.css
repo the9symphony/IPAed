@@ -14,3 +14,17 @@ input[type="checkbox"]:focus-visible { outline: 2px solid #fff; outline-offset: 
 input[type="checkbox"]:disabled { opacity: .55; cursor: wait; }
 input[type="checkbox"]#cotCaughtMerger:disabled { cursor: default; }
 #error { margin: 8px 0 0; color: #f0c0c0; font-size: 12px; }
+.lookup { margin-top: 14px; padding-top: 14px; border-top: 1px solid #56585c; }
+.lookup h2 { margin: 0 0 10px; font-size: 13px; font-weight: 600; }
+#lookup-form { display: flex; gap: 6px; }
+#lookup-word { min-width: 0; flex: 1; padding: 6px 7px; border: 1px solid #777a7f; border-radius: 3px; background: #242629; color: #fff; font: inherit; }
+#lookup-word::placeholder { color: #b9bbbe; }
+#lookup-word:focus-visible { outline: 1px solid #d5d7da; outline-offset: 1px; }
+#lookup-submit { padding: 5px 8px; border: 1px solid #c8cace; border-radius: 3px; background: #d5d7da; color: #303236; font: 12px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; cursor: pointer; }
+#lookup-submit:hover { background: #fff; }
+#lookup-result { margin-top: 11px; color: #fff; font: 18px/1.45 "Noto Sans", "DejaVu Sans", "Segoe UI", system-ui, sans-serif; overflow-wrap: anywhere; user-select: text; }
+#lookup-result.status { color: #d5d7da; font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+#lookup-result .region { color: #b7cde0; font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+#lookup-source { display: inline-block; margin-top: 6px; color: #d5d7da; font-size: 11px; text-decoration: none; }
+#lookup-source:hover { text-decoration: underline; }
+[hidden] { display: none !important; }
