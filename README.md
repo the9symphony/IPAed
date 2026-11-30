@@ -10,7 +10,7 @@ Requires Node.js 18 or newer; there are no npm dependencies or install step. Fro
 npm run build
 ```
 
-The second command creates `chrome-store/release/unpacked` and `chrome-store/release/IPAed-v0.1.4.zip`. It copies an explicit runtime allowlist and writes a deterministic ZIP with `manifest.json` at its root. Repeating it on identical source produces identical bytes. To regenerate the icons on Windows, run `powershell -ExecutionPolicy Bypass -File scripts/generate-icons.ps1` before building.
+The build creates `chrome-store/release/unpacked` and `chrome-store/release/IPAed-v0.1.5.zip`. It copies an explicit runtime allowlist and writes a deterministic ZIP with `manifest.json` at its root. Repeating it on identical source produces identical bytes. To regenerate the icons on Windows, run `powershell -ExecutionPolicy Bypass -File scripts/generate-icons.ps1` before building.
 
 For local installation, open `chrome://extensions` (or `edge://extensions`), enable Developer mode, select **Load unpacked**, and choose `chrome-store/release/unpacked`. Reload open pages after installation. Select a single English word; click the toolbar icon for settings. Browser internal pages and some protected pages cannot host content scripts.
 
@@ -24,4 +24,4 @@ Wiktionary entry text is credited to [Wiktionary contributors](https://en.wiktio
 
 ## Release status
 
-This public repository contains the extension source and minimal documentation. Local Chrome Web Store submission files, generated ZIPs, promotional assets and development notes are excluded. A Chrome Web Store submission also needs a real screenshot, a public privacy-policy URL, and a final browser smoke test.
+This public repository contains the extension source and minimal documentation. Local Chrome Web Store submission files, generated ZIPs, promotional assets and development notes are excluded. A Chrome Web Store submission still requires a working public privacy-policy URL, a browser smoke test, and the remaining checklist checks.

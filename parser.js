@@ -34,12 +34,12 @@
 
   function region(label) {
     const terms = label.toLowerCase().replace(/\./g, '').split(/[,;/]|\band\b/).map(x => x.trim());
-    const standard = /^(general american|gen am|ga|us|usa|united states|american english|received pronunciation|rp|uk|united kingdom|british english|standard southern british(?: english)?|ssbe)$/;
+    const standard = /^(general american|genam|gen am|ga|us|usa|united states|american english|received pronunciation|rp|uk|united kingdom|british english|standard southern british(?: english)?|ssbe)$/;
     // A specific dialect or usage qualifier must not be promoted to a standard accent.
     if (terms.some(term => term && !standard.test(term) && !/^(canada|canadian english|ireland)$/.test(term))) return { us: 0, uk: 0 };
     let us = 0, uk = 0;
     for (const term of terms) {
-      if (/^(general american|gen am|ga|us|usa|united states|american english)$/.test(term)) us = Math.max(us, /^(general american|gen am|ga)$/.test(term) ? 2 : 1);
+      if (/^(general american|genam|gen am|ga|us|usa|united states|american english)$/.test(term)) us = Math.max(us, /^(general american|genam|gen am|ga)$/.test(term) ? 2 : 1);
       if (/^(received pronunciation|rp|uk|united kingdom|british english|standard southern british(?: english)?|ssbe)$/.test(term)) uk = Math.max(uk, 1);
     }
     return { us, uk };
@@ -63,6 +63,19 @@
     return { us, uk };
   }
 
+  function enPRAccent(t) {
+    if (t.parts[0].toLowerCase() !== 'enpr') return null;
+    const accents = t.parts.slice(1).filter(value => /^aa?=/i.test(value));
+    if (!accents.length) return null;
+    let us = 0, uk = 0, blocked = false;
+    for (const accent of accents) {
+      const r = region(accent.slice(accent.indexOf('=') + 1));
+      us = Math.max(us, r.us); uk = Math.max(uk, r.uk);
+      if (!r.us && !r.uk) blocked = true;
+    }
+    return { us, uk, blocked };
+  }
+
   function ipaFrom(t, outer) {
     if (t.parts[0].toLowerCase() !== 'ipa' || t.parts[1]?.toLowerCase() !== 'en') return [];
     const named = new Map();
@@ -76,7 +89,7 @@
       const qualifier = value.match(/^a{1,2}=(.*)$/i);
       if (qualifier) {
         const r = region(qualifier[1]);
-        shared = { us: Math.max(shared.us, r.us), uk: Math.max(shared.uk, r.uk), blocked: shared.blocked || (!r.us && !r.uk) };
+        shared = { ...r, blocked: !r.us && !r.uk };
       }
     }
     const result = [];
@@ -120,7 +133,15 @@
       if (!explicit && depth > 1 && parent[depth - 1]) r = parent[depth - 1];
       parent[depth] = r;
       parent.length = depth + 1;
-      for (const t of ts) candidates.push(...ipaFrom(t, r));
+      // enPR often carries the accent for the immediately following IPA template.
+      let enpr = null;
+      for (const t of ts) {
+        if (t.parts[0].toLowerCase() === 'enpr') enpr = enPRAccent(t);
+        else if (t.parts[0].toLowerCase() === 'ipa') {
+          candidates.push(...ipaFrom(t, enpr || r));
+          enpr = null;
+        }
+      }
     }
     const american = candidates.find(c => c.us === 2) || candidates.find(c => c.us === 1);
     const common = candidates.find(c => c.common);

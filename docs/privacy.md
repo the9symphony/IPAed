@@ -6,4 +6,4 @@ IPAed reads text that you select on ordinary HTTP and HTTPS webpages to identify
 
 IPAed stores your enabled and pronunciation-priority settings in Chrome local storage. It also caches pronunciation results for up to 30 days and missing-result markers for up to one day, keyed by the selected word. This data stays in the browser's extension storage and can be removed by uninstalling the extension or clearing its extension data. The extension has no developer server, account, analytics, advertising, payments, or sale of data. It does not share data with the publisher; Wikimedia is the sole external lookup recipient.
 
-IPAed uses the data solely to show IPA for a selected English word. No remote code is executed. This policy applies to version 0.1.4. For privacy questions, use the [IPAed issue tracker](https://github.com/the9symphony/IPAed/issues).
+IPAed uses the data solely to show IPA for a selected English word. No remote code is executed. This policy applies to version 0.1.5. For privacy questions, use the [IPAed issue tracker](https://github.com/the9symphony/IPAed/issues).
